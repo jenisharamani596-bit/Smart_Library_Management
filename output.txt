@@ -1,0 +1,706 @@
+mysql> DROP DATABASE IF EXISTS smart_library;
+Query OK, 4 rows affected (0.07 sec)
+
+mysql> CREATE DATABASE smart_library;
+Query OK, 1 row affected (0.01 sec)
+
+mysql> USE smart_library;
+Database changed
+mysql> -- Tables
+mysql> CREATE TABLE Authors (
+    -> author_id INT AUTO_INCREMENT PRIMARY KEY,
+    -> name VARCHAR(100) NOT NULL,
+    -> email VARCHAR(100)
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> CREATE TABLE Books (
+    -> book_id INT AUTO_INCREMENT PRIMARY KEY,
+    -> title VARCHAR(150) NOT NULL,
+    -> author_id INT NOT NULL,
+    -> category VARCHAR(50),
+    -> isbn VARCHAR(20) UNIQUE,
+    -> published_date DATE,
+    -> price DECIMAL(8,2),
+    -> available_copies INT NOT NULL DEFAULT 0 CHECK (available_copies >= 0),
+    -> FOREIGN KEY (author_id) REFERENCES Authors(author_id)
+    -> );
+Query OK, 0 rows affected (0.03 sec)
+
+mysql>
+mysql> CREATE TABLE Members (
+    -> member_id INT AUTO_INCREMENT PRIMARY KEY,
+    -> name VARCHAR(100) NOT NULL,
+    -> email VARCHAR(100),
+    -> phone_number VARCHAR(15),
+    -> membership_date DATE NOT NULL
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> CREATE TABLE Transactions (
+    -> transaction_id INT AUTO_INCREMENT PRIMARY KEY,
+    -> member_id INT NOT NULL,
+    -> book_id INT NOT NULL,
+    -> borrow_date DATE NOT NULL,
+    -> return_date DATE,
+    -> fine_amount DECIMAL(8,2) DEFAULT 0,
+    -> FOREIGN KEY (member_id) REFERENCES Members(member_id) ON DELETE CASCADE,
+    -> FOREIGN KEY (book_id) REFERENCES Books(book_id)
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> INSERT INTO Authors (name, email) VALUES
+    -> ('  R. K. Narayan ', 'rk@example.com'),
+    -> ('Stephen Hawking', 'hawking@example.com'),
+    -> ('Chetan Bhagat', NULL),
+    -> ('Yuval Noah Harari', 'harari@example.com'),
+    -> ('James Clear', 'james@example.com');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql> INSERT INTO Books (title, author_id, category, isbn, published_date, price, available_copies) VALUES
+    -> ('Malgudi Days', 1, 'Fiction', 'ISBN001', '1943-01-01', 250, 4),
+    -> ('A Brief History of Time', 2, 'Science', 'ISBN002', '1988-04-01', 450, 3),
+    -> ('The Grand Design', 2, 'Science', 'ISBN003', '2010-09-07', 550, 0),
+    -> ('Five Point Someone', 3, 'Fiction', 'ISBN004', '2004-05-01', 199, 5),
+    -> ('Sapiens', 4, 'History', 'ISBN005', '2015-02-10', 600, 2),
+    -> ('21 Lessons', 4, 'History', 'ISBN006', '2018-08-30', 499, 3),
+    -> ('Atomic Habits', 5, 'Self Help', 'ISBN007', '2018-10-16', 550, 6),
+    -> ('Unstoppable Us', 4, 'Science', 'ISBN008', '2022-10-18', 399, 2);
+Query OK, 8 rows affected (0.01 sec)
+Records: 8  Duplicates: 0  Warnings: 0
+
+mysql> INSERT INTO Members (name, email, phone_number, membership_date) VALUES
+    -> ('Aarav Patel', 'aarav@example.com', '9000000001', '2019-06-15'),
+    -> ('Diya Shah', 'diya@example.com', '9000000002', '2021-03-10'),
+    -> ('Kavya Mehta', NULL, '9000000003', '2023-07-22'),
+    -> ('Rohan Joshi', 'rohan@example.com', '9000000004', '2024-01-05'),
+    -> ('Old Member', 'old@example.com', '9000000005', '2018-02-01'),
+    -> ('New Member', NULL, '9000000006', CURDATE());
+Query OK, 6 rows affected (0.01 sec)
+Records: 6  Duplicates: 0  Warnings: 0
+
+mysql> INSERT INTO Transactions (member_id, book_id, borrow_date, return_date, fine_amount) VALUES
+    -> (1, 2, CURDATE() - INTERVAL 150 DAY, CURDATE() - INTERVAL 140 DAY, 0),
+    -> (1, 5, CURDATE() - INTERVAL 100 DAY, CURDATE() - INTERVAL 80 DAY, 30),
+    -> (1, 7, CURDATE() - INTERVAL 70 DAY, CURDATE() - INTERVAL 60 DAY, 0),
+    -> (1, 1, CURDATE() - INTERVAL 20 DAY, NULL, 0),
+    -> (2, 2, CURDATE() - INTERVAL 65 DAY, CURDATE() - INTERVAL 40 DAY, 55),
+    -> (2, 7, CURDATE() - INTERVAL 35 DAY, CURDATE() - INTERVAL 25 DAY, 0),
+    -> (3, 2, CURDATE() - INTERVAL 40 DAY, CURDATE() - INTERVAL 30 DAY, 0),
+    -> (3, 3, CURDATE() - INTERVAL 10 DAY, NULL, 0),
+    -> (4, 4, CURDATE() - INTERVAL 300 DAY, CURDATE() - INTERVAL 290 DAY, 0);
+Query OK, 9 rows affected (0.01 sec)
+Records: 9  Duplicates: 0  Warnings: 0
+
+mysql> -- QUESTION-1
+mysql> -- CRUD OPERATION
+mysql> -- Borrow book
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> INSERT INTO Transactions (member_id, book_id, borrow_date) VALUES (4, 6, CURDATE());
+Query OK, 1 row affected (0.00 sec)
+
+mysql> UPDATE Books SET available_copies = available_copies - 1 WHERE book_id = 6 AND available_copies > 0;
+Query OK, 1 row affected (0.00 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql>
+mysql> -- Return book
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql> UPDATE Transactions
+    -> SET return_date = CURDATE(),
+    -> fine_amount = GREATEST(DATEDIFF(CURDATE(), borrow_date) - 14, 0) * 5
+    -> WHERE member_id = 1 AND book_id = 1 AND return_date IS NULL;
+Query OK, 1 row affected (0.00 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> UPDATE Books SET available_copies = available_copies + 1 WHERE book_id = 1;
+Query OK, 1 row affected (0.00 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> COMMIT;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> -- Delete inactive members
+mysql> DELETE FROM Members
+    -> WHERE membership_date < CURDATE() - INTERVAL 1 YEAR
+    -> AND member_id NOT IN (SELECT member_id FROM Transactions
+    -> WHERE borrow_date >= CURDATE() - INTERVAL 1 YEAR);
+Query OK, 1 row affected (0.01 sec)
+
+mysql> -- Available books
+mysql> SELECT * FROM Books WHERE available_copies > 0;
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+| book_id | title                   | author_id | category  | isbn    | published_date | price  | available_copies |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+|       1 | Malgudi Days            |         1 | Fiction   | ISBN001 | 1943-01-01     | 250.00 |                5 |
+|       2 | A Brief History of Time |         2 | Science   | ISBN002 | 1988-04-01     | 450.00 |                3 |
+|       4 | Five Point Someone      |         3 | Fiction   | ISBN004 | 2004-05-01     | 199.00 |                5 |
+|       5 | Sapiens                 |         4 | History   | ISBN005 | 2015-02-10     | 600.00 |                2 |
+|       6 | 21 Lessons              |         4 | History   | ISBN006 | 2018-08-30     | 499.00 |                2 |
+|       7 | Atomic Habits           |         5 | Self Help | ISBN007 | 2018-10-16     | 550.00 |                6 |
+|       8 | Unstoppable Us          |         4 | Science   | ISBN008 | 2022-10-18     | 399.00 |                2 |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+7 rows in set (0.00 sec)
+
+mysql> -- QUESTION-2
+mysql> -- WHERE, HAVING, LIMIT
+mysql> SELECT * FROM Books WHERE YEAR(published_date) > 2015;
++---------+----------------+-----------+-----------+---------+----------------+--------+------------------+
+| book_id | title          | author_id | category  | isbn    | published_date | price  | available_copies |
++---------+----------------+-----------+-----------+---------+----------------+--------+------------------+
+|       6 | 21 Lessons     |         4 | History   | ISBN006 | 2018-08-30     | 499.00 |                2 |
+|       7 | Atomic Habits  |         5 | Self Help | ISBN007 | 2018-10-16     | 550.00 |                6 |
+|       8 | Unstoppable Us |         4 | Science   | ISBN008 | 2022-10-18     | 399.00 |                2 |
++---------+----------------+-----------+-----------+---------+----------------+--------+------------------+
+3 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT * FROM Books ORDER BY price DESC LIMIT 5;
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+| book_id | title                   | author_id | category  | isbn    | published_date | price  | available_copies |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+|       5 | Sapiens                 |         4 | History   | ISBN005 | 2015-02-10     | 600.00 |                2 |
+|       3 | The Grand Design        |         2 | Science   | ISBN003 | 2010-09-07     | 550.00 |                0 |
+|       7 | Atomic Habits           |         5 | Self Help | ISBN007 | 2018-10-16     | 550.00 |                6 |
+|       6 | 21 Lessons              |         4 | History   | ISBN006 | 2018-08-30     | 499.00 |                2 |
+|       2 | A Brief History of Time |         2 | Science   | ISBN002 | 1988-04-01     | 450.00 |                3 |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+5 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT * FROM Members WHERE membership_date < '2022-01-01';
++-----------+-------------+-------------------+--------------+-----------------+
+| member_id | name        | email             | phone_number | membership_date |
++-----------+-------------+-------------------+--------------+-----------------+
+|         1 | Aarav Patel | aarav@example.com | 9000000001   | 2019-06-15      |
+|         2 | Diya Shah   | diya@example.com  | 9000000002   | 2021-03-10      |
++-----------+-------------+-------------------+--------------+-----------------+
+2 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT category, COUNT(*) AS total FROM Books GROUP BY category HAVING COUNT(*) > 1;
++----------+-------+
+| category | total |
++----------+-------+
+| Fiction  |     2 |
+| Science  |     3 |
+| History  |     2 |
++----------+-------+
+3 rows in set (0.00 sec)
+
+mysql> -- QUESTION-3
+mysql> --  AND, OR, NOT
+mysql> SELECT * FROM Books WHERE category = 'Science' AND price < 500;
++---------+-------------------------+-----------+----------+---------+----------------+--------+------------------+
+| book_id | title                   | author_id | category | isbn    | published_date | price  | available_copies |
++---------+-------------------------+-----------+----------+---------+----------------+--------+------------------+
+|       2 | A Brief History of Time |         2 | Science  | ISBN002 | 1988-04-01     | 450.00 |                3 |
+|       8 | Unstoppable Us          |         4 | Science  | ISBN008 | 2022-10-18     | 399.00 |                2 |
++---------+-------------------------+-----------+----------+---------+----------------+--------+------------------+
+2 rows in set (0.00 sec)
+
+mysql> SELECT * FROM Books WHERE NOT available_copies > 0;
++---------+------------------+-----------+----------+---------+----------------+--------+------------------+
+| book_id | title            | author_id | category | isbn    | published_date | price  | available_copies |
++---------+------------------+-----------+----------+---------+----------------+--------+------------------+
+|       3 | The Grand Design |         2 | Science  | ISBN003 | 2010-09-07     | 550.00 |                0 |
++---------+------------------+-----------+----------+---------+----------------+--------+------------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT * FROM Members
+    -> WHERE membership_date > '2020-12-31'
+    -> OR member_id IN (SELECT member_id FROM Transactions
+    -> GROUP BY member_id HAVING COUNT(*) > 3);
++-----------+-------------+-------------------+--------------+-----------------+
+| member_id | name        | email             | phone_number | membership_date |
++-----------+-------------+-------------------+--------------+-----------------+
+|         1 | Aarav Patel | aarav@example.com | 9000000001   | 2019-06-15      |
+|         2 | Diya Shah   | diya@example.com  | 9000000002   | 2021-03-10      |
+|         3 | Kavya Mehta | NULL              | 9000000003   | 2023-07-22      |
+|         4 | Rohan Joshi | rohan@example.com | 9000000004   | 2024-01-05      |
+|         6 | New Member  | NULL              | 9000000006   | 2026-12-29      |
++-----------+-------------+-------------------+--------------+-----------------+
+5 rows in set (0.00 sec)
+
+mysql> -- QUESTION-4
+mysql> -- ORDER BY, GROUP BY
+mysql> SELECT * FROM Books ORDER BY title;
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+| book_id | title                   | author_id | category  | isbn    | published_date | price  | available_copies |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+|       6 | 21 Lessons              |         4 | History   | ISBN006 | 2018-08-30     | 499.00 |                2 |
+|       2 | A Brief History of Time |         2 | Science   | ISBN002 | 1988-04-01     | 450.00 |                3 |
+|       7 | Atomic Habits           |         5 | Self Help | ISBN007 | 2018-10-16     | 550.00 |                6 |
+|       4 | Five Point Someone      |         3 | Fiction   | ISBN004 | 2004-05-01     | 199.00 |                5 |
+|       1 | Malgudi Days            |         1 | Fiction   | ISBN001 | 1943-01-01     | 250.00 |                5 |
+|       5 | Sapiens                 |         4 | History   | ISBN005 | 2015-02-10     | 600.00 |                2 |
+|       3 | The Grand Design        |         2 | Science   | ISBN003 | 2010-09-07     | 550.00 |                0 |
+|       8 | Unstoppable Us          |         4 | Science   | ISBN008 | 2022-10-18     | 399.00 |                2 |
++---------+-------------------------+-----------+-----------+---------+----------------+--------+------------------+
+8 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT m.member_id, m.name, COUNT(t.transaction_id) AS books_borrowed
+    -> FROM Members m LEFT JOIN Transactions t ON m.member_id = t.member_id
+    -> GROUP BY m.member_id, m.name;
++-----------+-------------+----------------+
+| member_id | name        | books_borrowed |
++-----------+-------------+----------------+
+|         1 | Aarav Patel |              4 |
+|         2 | Diya Shah   |              2 |
+|         3 | Kavya Mehta |              2 |
+|         4 | Rohan Joshi |              2 |
+|         6 | New Member  |              0 |
++-----------+-------------+----------------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT category, COUNT(*) AS total_books FROM Books GROUP BY category;
++-----------+-------------+
+| category  | total_books |
++-----------+-------------+
+| Fiction   |           2 |
+| Science   |           3 |
+| History   |           2 |
+| Self Help |           1 |
++-----------+-------------+
+4 rows in set (0.00 sec)
+
+mysql> -- QUESTION-5
+mysql> -- Aggregates
+mysql> SELECT category, COUNT(*) AS total_books FROM Books GROUP BY category;
++-----------+-------------+
+| category  | total_books |
++-----------+-------------+
+| Fiction   |           2 |
+| Science   |           3 |
+| History   |           2 |
+| Self Help |           1 |
++-----------+-------------+
+4 rows in set (0.00 sec)
+
+mysql> SELECT ROUND(AVG(price), 2) AS average_price FROM Books;
++---------------+
+| average_price |
++---------------+
+|        437.13 |
++---------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT b.book_id, b.title, COUNT(*) AS times_borrowed
+    -> FROM Books b JOIN Transactions t ON b.book_id = t.book_id
+    -> GROUP BY b.book_id, b.title
+    -> ORDER BY times_borrowed DESC LIMIT 1;
++---------+-------------------------+----------------+
+| book_id | title                   | times_borrowed |
++---------+-------------------------+----------------+
+|       2 | A Brief History of Time |              3 |
++---------+-------------------------+----------------+
+1 row in set (0.00 sec)
+
+mysql> SELECT SUM(fine_amount) AS total_fines FROM Transactions;
++-------------+
+| total_fines |
++-------------+
+|      115.00 |
++-------------+
+1 row in set (0.00 sec)
+
+mysql> -- QUESTION-6
+mysql> -- Keys
+mysql> SELECT b.book_id, b.title, a.author_id, a.name AS author_name
+    -> FROM Books b INNER JOIN Authors a ON b.author_id = a.author_id;
++---------+-------------------------+-----------+-------------------+
+| book_id | title                   | author_id | author_name       |
++---------+-------------------------+-----------+-------------------+
+|       1 | Malgudi Days            |         1 |   R. K. Narayan   |
+|       2 | A Brief History of Time |         2 | Stephen Hawking   |
+|       3 | The Grand Design        |         2 | Stephen Hawking   |
+|       4 | Five Point Someone      |         3 | Chetan Bhagat     |
+|       5 | Sapiens                 |         4 | Yuval Noah Harari |
+|       6 | 21 Lessons              |         4 | Yuval Noah Harari |
+|       8 | Unstoppable Us          |         4 | Yuval Noah Harari |
+|       7 | Atomic Habits           |         5 | James Clear       |
++---------+-------------------------+-----------+-------------------+
+8 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT m.member_id, m.name, t.transaction_id, t.book_id, t.borrow_date, t.return_date
+    -> FROM Members m INNER JOIN Transactions t ON m.member_id = t.member_id
+    -> ORDER BY m.member_id;
++-----------+-------------+----------------+---------+-------------+-------------+
+| member_id | name        | transaction_id | book_id | borrow_date | return_date |
++-----------+-------------+----------------+---------+-------------+-------------+
+|         1 | Aarav Patel |              1 |       2 | 2026-08-01  | 2026-08-11  |
+|         1 | Aarav Patel |              2 |       5 | 2026-09-20  | 2026-10-10  |
+|         1 | Aarav Patel |              3 |       7 | 2026-10-20  | 2026-10-30  |
+|         1 | Aarav Patel |              4 |       1 | 2026-12-09  | 2026-12-29  |
+|         2 | Diya Shah   |              5 |       2 | 2026-10-25  | 2026-11-19  |
+|         2 | Diya Shah   |              6 |       7 | 2026-11-24  | 2026-12-04  |
+|         3 | Kavya Mehta |              7 |       2 | 2026-11-19  | 2026-11-29  |
+|         3 | Kavya Mehta |              8 |       3 | 2026-12-19  | NULL        |
+|         4 | Rohan Joshi |              9 |       4 | 2026-03-04  | 2026-03-14  |
+|         4 | Rohan Joshi |             10 |       6 | 2026-12-29  | NULL        |
++-----------+-------------+----------------+---------+-------------+-------------+
+10 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
+    -> FROM information_schema.KEY_COLUMN_USAGE
+    -> WHERE TABLE_SCHEMA = 'smart_library' AND REFERENCED_TABLE_NAME IS NOT NULL;
++--------------+-------------+-----------------------+------------------------+
+| TABLE_NAME   | COLUMN_NAME | REFERENCED_TABLE_NAME | REFERENCED_COLUMN_NAME |
++--------------+-------------+-----------------------+------------------------+
+| books        | author_id   | authors               | author_id              |
+| transactions | member_id   | members               | member_id              |
+| transactions | book_id     | books                 | book_id                |
++--------------+-------------+-----------------------+------------------------+
+3 rows in set (0.00 sec)
+
+mysql> -- QUESTION-7
+mysql> -- Joins
+mysql>
+mysql> -- Inner join
+mysql> SELECT b.title, a.name AS author_name
+    -> FROM Books b INNER JOIN Authors a ON b.author_id = a.author_id;
++-------------------------+-------------------+
+| title                   | author_name       |
++-------------------------+-------------------+
+| Malgudi Days            |   R. K. Narayan   |
+| A Brief History of Time | Stephen Hawking   |
+| The Grand Design        | Stephen Hawking   |
+| Five Point Someone      | Chetan Bhagat     |
+| Sapiens                 | Yuval Noah Harari |
+| 21 Lessons              | Yuval Noah Harari |
+| Unstoppable Us          | Yuval Noah Harari |
+| Atomic Habits           | James Clear       |
++-------------------------+-------------------+
+8 rows in set (0.00 sec)
+
+mysql>
+mysql> -- Left join
+mysql> SELECT m.member_id, m.name, m.email, t.book_id, t.borrow_date
+    -> FROM Members m LEFT JOIN Transactions t ON m.member_id = t.member_id
+    -> WHERE t.transaction_id IS NOT NULL;
++-----------+-------------+-------------------+---------+-------------+
+| member_id | name        | email             | book_id | borrow_date |
++-----------+-------------+-------------------+---------+-------------+
+|         1 | Aarav Patel | aarav@example.com |       2 | 2026-08-01  |
+|         1 | Aarav Patel | aarav@example.com |       5 | 2026-09-20  |
+|         1 | Aarav Patel | aarav@example.com |       7 | 2026-10-20  |
+|         1 | Aarav Patel | aarav@example.com |       1 | 2026-12-09  |
+|         2 | Diya Shah   | diya@example.com  |       2 | 2026-10-25  |
+|         2 | Diya Shah   | diya@example.com  |       7 | 2026-11-24  |
+|         3 | Kavya Mehta | NULL              |       2 | 2026-11-19  |
+|         3 | Kavya Mehta | NULL              |       3 | 2026-12-19  |
+|         4 | Rohan Joshi | rohan@example.com |       4 | 2026-03-04  |
+|         4 | Rohan Joshi | rohan@example.com |       6 | 2026-12-29  |
++-----------+-------------+-------------------+---------+-------------+
+10 rows in set (0.00 sec)
+
+mysql>
+mysql> -- Right join
+mysql> SELECT b.book_id, b.title
+    -> FROM Transactions t RIGHT JOIN Books b ON t.book_id = b.book_id
+    -> WHERE t.transaction_id IS NULL;
++---------+----------------+
+| book_id | title          |
++---------+----------------+
+|       8 | Unstoppable Us |
++---------+----------------+
+1 row in set (0.00 sec)
+
+mysql>
+mysql> -- Full outer join
+mysql> SELECT m.member_id, m.name
+    -> FROM Members m LEFT JOIN Transactions t ON m.member_id = t.member_id
+    -> WHERE t.transaction_id IS NULL
+    -> UNION
+    -> SELECT m.member_id, m.name
+    -> FROM Members m RIGHT JOIN Transactions t ON m.member_id = t.member_id
+    -> WHERE t.transaction_id IS NULL;
++-----------+------------+
+| member_id | name       |
++-----------+------------+
+|         6 | New Member |
++-----------+------------+
+1 row in set (0.00 sec)
+
+mysql> -- QUESTION 8
+mysql> -- Subqueries
+mysql> SELECT book_id, title FROM Books
+    -> WHERE book_id IN (SELECT book_id FROM Transactions WHERE member_id IN
+    -> (SELECT member_id FROM Members WHERE membership_date > '2022-12-31'));
++---------+-------------------------+
+| book_id | title                   |
++---------+-------------------------+
+|       2 | A Brief History of Time |
+|       3 | The Grand Design        |
+|       4 | Five Point Someone      |
+|       6 | 21 Lessons              |
++---------+-------------------------+
+4 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT book_id, title FROM Books
+    -> WHERE book_id IN (
+    -> SELECT book_id FROM Transactions
+    -> GROUP BY book_id
+    -> HAVING COUNT(*) = (SELECT MAX(cnt) FROM
+    -> (SELECT COUNT(*) AS cnt FROM Transactions GROUP BY book_id) AS counts)
+    -> );
++---------+-------------------------+
+| book_id | title                   |
++---------+-------------------------+
+|       2 | A Brief History of Time |
++---------+-------------------------+
+1 row in set (0.00 sec)
+
+mysql>
+mysql> SELECT member_id, name FROM Members
+    -> WHERE member_id NOT IN (SELECT member_id FROM Transactions);
++-----------+------------+
+| member_id | name       |
++-----------+------------+
+|         6 | New Member |
++-----------+------------+
+1 row in set (0.00 sec)
+
+mysql> -- QUESTION-9
+mysql> -- Date functions
+mysql> SELECT YEAR(published_date) AS publish_year, COUNT(*) AS total_books
+    -> FROM Books GROUP BY YEAR(published_date) ORDER BY publish_year;
++--------------+-------------+
+| publish_year | total_books |
++--------------+-------------+
+|         1943 |           1 |
+|         1988 |           1 |
+|         2004 |           1 |
+|         2010 |           1 |
+|         2015 |           1 |
+|         2018 |           2 |
+|         2022 |           1 |
++--------------+-------------+
+7 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT transaction_id, member_id, book_id, borrow_date, return_date,
+    ->        DATEDIFF(COALESCE(return_date, CURDATE()), borrow_date) AS days_kept,
+    ->        GREATEST(DATEDIFF(COALESCE(return_date, CURDATE()), borrow_date) - 14, 0) * 5 AS late_fine
+    -> FROM Transactions;
++----------------+-----------+---------+-------------+-------------+-----------+-----------+
+| transaction_id | member_id | book_id | borrow_date | return_date | days_kept | late_fine |
++----------------+-----------+---------+-------------+-------------+-----------+-----------+
+|              1 |         1 |       2 | 2026-08-01  | 2026-08-11  |        10 |         0 |
+|              2 |         1 |       5 | 2026-09-20  | 2026-10-10  |        20 |        30 |
+|              3 |         1 |       7 | 2026-10-20  | 2026-10-30  |        10 |         0 |
+|              4 |         1 |       1 | 2026-12-09  | 2026-12-29  |        20 |        30 |
+|              5 |         2 |       2 | 2026-10-25  | 2026-11-19  |        25 |        55 |
+|              6 |         2 |       7 | 2026-11-24  | 2026-12-04  |        10 |         0 |
+|              7 |         3 |       2 | 2026-11-19  | 2026-11-29  |        10 |         0 |
+|              8 |         3 |       3 | 2026-12-19  | NULL        |        10 |         0 |
+|              9 |         4 |       4 | 2026-03-04  | 2026-03-14  |        10 |         0 |
+|             10 |         4 |       6 | 2026-12-29  | NULL        |         0 |         0 |
++----------------+-----------+---------+-------------+-------------+-----------+-----------+
+10 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT transaction_id, DATE_FORMAT(borrow_date, '%d-%m-%Y') AS formatted_borrow_date
+    -> FROM Transactions;
++----------------+-----------------------+
+| transaction_id | formatted_borrow_date |
++----------------+-----------------------+
+|              1 | 01-08-2026            |
+|              2 | 20-09-2026            |
+|              3 | 20-10-2026            |
+|              4 | 09-12-2026            |
+|              5 | 25-10-2026            |
+|              6 | 24-11-2026            |
+|              7 | 19-11-2026            |
+|              8 | 19-12-2026            |
+|              9 | 04-03-2026            |
+|             10 | 29-12-2026            |
++----------------+-----------------------+
+10 rows in set (0.00 sec)
+
+mysql> -- QUESTION-10
+mysql> -- String functions
+mysql> SELECT book_id, UPPER(title) AS title_upper FROM Books;
++---------+-------------------------+
+| book_id | title_upper             |
++---------+-------------------------+
+|       1 | MALGUDI DAYS            |
+|       2 | A BRIEF HISTORY OF TIME |
+|       3 | THE GRAND DESIGN        |
+|       4 | FIVE POINT SOMEONE      |
+|       5 | SAPIENS                 |
+|       6 | 21 LESSONS              |
+|       7 | ATOMIC HABITS           |
+|       8 | UNSTOPPABLE US          |
++---------+-------------------------+
+8 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT author_id, TRIM(name) AS author_name FROM Authors;
++-----------+-------------------+
+| author_id | author_name       |
++-----------+-------------------+
+|         1 | R. K. Narayan     |
+|         2 | Stephen Hawking   |
+|         3 | Chetan Bhagat     |
+|         4 | Yuval Noah Harari |
+|         5 | James Clear       |
++-----------+-------------------+
+5 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT member_id, name, COALESCE(email, 'Not Provided') AS email FROM Members;
++-----------+-------------+-------------------+
+| member_id | name        | email             |
++-----------+-------------+-------------------+
+|         1 | Aarav Patel | aarav@example.com |
+|         2 | Diya Shah   | diya@example.com  |
+|         3 | Kavya Mehta | Not Provided      |
+|         4 | Rohan Joshi | rohan@example.com |
+|         6 | New Member  | Not Provided      |
++-----------+-------------+-------------------+
+5 rows in set (0.00 sec)
+
+mysql>
+mysql> SELECT author_id, TRIM(name) AS name, COALESCE(email, 'Not Provided') AS email FROM Authors;
++-----------+-------------------+---------------------+
+| author_id | name              | email               |
++-----------+-------------------+---------------------+
+|         1 | R. K. Narayan     | rk@example.com      |
+|         2 | Stephen Hawking   | hawking@example.com |
+|         3 | Chetan Bhagat     | Not Provided        |
+|         4 | Yuval Noah Harari | harari@example.com  |
+|         5 | James Clear       | james@example.com   |
++-----------+-------------------+---------------------+
+5 rows in set (0.00 sec)
+
+mysql> -- QUESTION-11
+mysql> -- Window functions
+mysql> SELECT b.title, COUNT(t.transaction_id) AS times_borrowed,
+    -> RANK() OVER (ORDER BY COUNT(t.transaction_id) DESC) AS book_rank
+    -> FROM Books b LEFT JOIN Transactions t ON b.book_id = t.book_id
+    -> GROUP BY b.book_id, b.title;
++-------------------------+----------------+-----------+
+| title                   | times_borrowed | book_rank |
++-------------------------+----------------+-----------+
+| A Brief History of Time |              3 |         1 |
+| Atomic Habits           |              2 |         2 |
+| Malgudi Days            |              1 |         3 |
+| The Grand Design        |              1 |         3 |
+| Five Point Someone      |              1 |         3 |
+| Sapiens                 |              1 |         3 |
+| 21 Lessons              |              1 |         3 |
+| Unstoppable Us          |              0 |         8 |
++-------------------------+----------------+-----------+
+8 rows in set (0.00 sec)
+
+mysql>
+mysql> -- Running total
+mysql> SELECT member_id, borrow_date,
+    -> COUNT(*) OVER (PARTITION BY member_id ORDER BY borrow_date, transaction_id) AS cumulative_books
+    -> FROM Transactions;
++-----------+-------------+------------------+
+| member_id | borrow_date | cumulative_books |
++-----------+-------------+------------------+
+|         1 | 2026-08-01  |                1 |
+|         1 | 2026-09-20  |                2 |
+|         1 | 2026-10-20  |                3 |
+|         1 | 2026-12-09  |                4 |
+|         2 | 2026-10-25  |                1 |
+|         2 | 2026-11-24  |                2 |
+|         3 | 2026-11-19  |                1 |
+|         3 | 2026-12-19  |                2 |
+|         4 | 2026-03-04  |                1 |
+|         4 | 2026-12-29  |                2 |
++-----------+-------------+------------------+
+10 rows in set (0.00 sec)
+
+mysql>
+mysql>
+mysql> -- Moving average
+mysql> WITH RECURSIVE months AS (
+    -> SELECT DATE_FORMAT(CURDATE() - INTERVAL 5 MONTH, '%Y-%m-01') + INTERVAL 0 DAY AS month_start
+    -> UNION ALL
+    -> SELECT month_start + INTERVAL 1 MONTH FROM months
+    -> WHERE month_start + INTERVAL 1 MONTH <= CURDATE()
+    -> ),
+    -> monthly AS (
+    -> SELECT m.month_start, COUNT(t.transaction_id) AS books_borrowed
+    -> FROM months m
+    -> LEFT JOIN Transactions t
+    -> ON t.borrow_date >= m.month_start
+    -> AND t.borrow_date < m.month_start + INTERVAL 1 MONTH
+    -> GROUP BY m.month_start
+    -> )
+    -> SELECT DATE_FORMAT(month_start, '%m-%Y') AS month, books_borrowed,
+    -> ROUND(AVG(books_borrowed) OVER (ORDER BY month_start
+    -> ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg_3_months
+    -> FROM monthly
+    -> ORDER BY month_start;
++---------+----------------+---------------------+
+| month   | books_borrowed | moving_avg_3_months |
++---------+----------------+---------------------+
+| 07-2026 |              0 |                0.00 |
+| 08-2026 |              1 |                0.50 |
+| 09-2026 |              1 |                0.67 |
+| 10-2026 |              2 |                1.33 |
+| 11-2026 |              2 |                1.67 |
+| 12-2026 |              3 |                2.33 |
++---------+----------------+---------------------+
+6 rows in set (0.00 sec)
+
+mysql> -- QUESTION-12
+mysql> -- CASE
+mysql> SELECT m.member_id, m.name,
+    ->        CASE WHEN EXISTS (SELECT 1 FROM Transactions t
+    ->           WHERE t.member_id = m.member_id
+    ->                            AND t.borrow_date >= CURDATE() - INTERVAL 6 MONTH)
+    ->             THEN 'Active' ELSE 'Inactive'
+    ->        END AS Membership_Status
+    -> FROM Members m;
++-----------+-------------+-------------------+
+| member_id | name        | Membership_Status |
++-----------+-------------+-------------------+
+|         1 | Aarav Patel | Active            |
+|         2 | Diya Shah   | Active            |
+|         3 | Kavya Mehta | Active            |
+|         4 | Rohan Joshi | Active            |
+|         6 | New Member  | Inactive          |
++-----------+-------------+-------------------+
+5 rows in set (0.00 sec)
+
+mysql>
+mysql>
+mysql> SELECT book_id, title, published_date,
+    ->        CASE WHEN YEAR(published_date) > 2020 THEN 'New Arrival'
+    ->             WHEN YEAR(published_date) < 2000 THEN 'Classic'
+    ->             ELSE 'Regular'
+    ->        END AS book_category
+    -> FROM Books;
++---------+-------------------------+----------------+---------------+
+| book_id | title                   | published_date | book_category |
++---------+-------------------------+----------------+---------------+
+|       1 | Malgudi Days            | 1943-01-01     | Classic       |
+|       2 | A Brief History of Time | 1988-04-01     | Classic       |
+|       3 | The Grand Design        | 2010-09-07     | Regular       |
+|       4 | Five Point Someone      | 2004-05-01     | Regular       |
+|       5 | Sapiens                 | 2015-02-10     | Regular       |
+|       6 | 21 Lessons              | 2018-08-30     | Regular       |
+|       7 | Atomic Habits           | 2018-10-16     | Regular       |
+|       8 | Unstoppable Us          | 2022-10-18     | New Arrival   |
++---------+-------------------------+----------------+---------------+
+8 rows in set (0.00 sec)
+
+mysql>
